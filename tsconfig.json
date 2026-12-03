@@ -1,0 +1,7 @@
+{
+  "extends": "@schnau/tsconfig/effect",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "*.config.ts"]
+}
