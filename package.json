@@ -1,0 +1,13 @@
+{
+  "name": "ug-export",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "@coderline/alphatab": "1.9.0",
+    "parse5": "8.1.1",
+    "playwright-core": "1.64.1"
+  }
+}
