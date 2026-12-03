@@ -1,110 +1,82 @@
-# Ultimate Guitar exporter
+# ug-export
 
-Pass one or more exact Ultimate Guitar tab URLs to `ug-export.mjs`. Each URL gets an export directory named after its tab ID, with a `manifest.json` that lists the files, SHA-256 hashes, and any failures. Repeating a run creates a new directory.
-
-Requires Node.js 22 or later.
-
-## Repository contents
-
-- `ug-export.mjs` is the command-line entry point. Keep the adjacent `.mjs` files with it. They handle web requests, Guitar Pro recovery, browser capture, and structured score exports.
-- `package.json` and `package-lock.json` pin the dependencies installed by `npm ci`.
-- `test/` contains synthetic fixtures. Run `npm test` with Chrome installed, or set `UG_TEST_BROWSER` to an installed Chromium executable.
-
-Keep downloaded scores, generated exports, browser profiles, and login cookies outside the tracked files.
-
-## Raw exports in Node
-
-The default export runs in Node. It writes the original Guitar Pro file from an interactive score, or `tab.txt` from a regular tab or chord URL, along with a manifest. Scripts can also pass `--raw` explicitly.
+`ug-export` saves Ultimate Guitar tabs as the data Ultimate Guitar serves. For each tab it keeps the page's own record of the tab, the score file as downloaded, and for an XTZ score the Guitar Pro file inside it. It saves nothing you could compute from those files, such as MIDI, a JSON score model or rendered notation.
 
 ```sh
-npm ci
-node ug-export.mjs 'https://tabs.ultimate-guitar.com/tab/radiohead/creep-chords-4169'
-node ug-export.mjs --from-score ./score.xtz
+nix run git+https://git.schnau.dev/schnau/ug-export.git -- \
+  https://tabs.ultimate-guitar.com/tab/radiohead/creep-chords-4169
 ```
 
-For a URL that requires an account, pass `--cookie-file` with the one-line Cookie header containing your Ultimate Guitar login cookies. Keep the file private. A single `SESSIONUG` value was insufficient in the signed-in test.
-
-When the page confirms the sign-in and enables the community Guitar Pro download, the CLI submits the site's Download form. A live download of Radiohead's 15 Step produced a byte-identical `.gp5` in Node. Ordinary tab and chord URLs also passed live checks.
-
-For Official scores, the CLI uses the player response. Ultimate Guitar served the signed-in Official page, then Cloudflare challenged the score request from Node. Two saved Official XTZ files decoded to byte-identical `.gp` files with `--from-score`.
-
-To open an XTZ, the raw path runs Ultimate Guitar's stock WebAssembly decoder in Node. The first run downloads and hash-checks its public assets. Later runs use the local cache and can convert a saved XTZ offline. Use `--engine-cache DIR` to choose the cache location.
-
-## Browser exports
-
-Use `--full` to open Chrome or Chromium for URL exports and write the additional files described below. Passing `--cdp`, `--browser` or `--player-url` also selects full export mode unless you specify `--raw`.
+## Commands
 
 ```sh
-npm ci
-node ug-export.mjs --full --output ./exports 'https://tabs.ultimate-guitar.com/tab/radiohead/creep-chords-4169'
+ug-export [-o DIR] [--cookie FILE | --chrome[=ENDPOINT]] TAB_URL...
+ug-export decode FILE.xtz...
+ug-export chrome [--port 9222] [--profile DIR] [--executable PATH]
 ```
 
-## Use a signed-in session
+A tab URL is the address the site links, `https://tabs.ultimate-guitar.com/tab/<artist>/<slug>-<id>`. Ultimate Guitar no longer answers a bare `/tab/<id>`.
 
-For live Official scores, use a signed-in Chrome session. Cloudflare challenged the score request in both Node and a fresh signed-in headless Chromium session. The browser only needs to fetch the XTZ. Once you have that file, `--from-score` recovers the original Guitar Pro file in Node.
+`decode` writes `FILE.gp` next to each saved XTZ archive and never overwrites a file. `chrome` starts the browser that `--chrome` uses, described below.
 
-Launch a dedicated Chrome profile with debugging enabled on localhost. Then sign in to Ultimate Guitar in that Chrome window. The exporter uses that Chrome session for the requests and downloads.
+The exit code is 0 when every tab exported completely and 1 otherwise.
 
-On macOS, run the following in a separate terminal. [Chrome remote debugging documentation](https://developer.chrome.com/blog/remote-debugging-port)
+## What a tab folder holds
+
+Each tab gets `<output>/<artist>-<slug>-<id>`, such as `radiohead-15-step-official-2645895`.
+
+| File            | Contents                                                                                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page.json`     | The `tab` and `tab_view` objects of the page's `.js-store` state, as Ultimate Guitar sent them. `tab_view.tracking`, which holds analytics, is left out, and so is the account data the page also carries. |
+| `score.<ext>`   | The score as downloaded, recognized by its first bytes: `gp3`, `gp4`, `gp5`, `gpx`, `gp`, `ptb`, `mscz` or `xtz`.                                                                                          |
+| `score.gp`      | For an XTZ score, the Guitar Pro 7 file inside it, byte for byte.                                                                                                                                          |
+| `manifest.json` | The tab, the transport, every file's size and SHA-256, which file each decoded file came `from`, the status and any issues. `Export.Manifest` in `src/Export.ts` is its schema.                            |
+
+`page.json` is where a text tab lives: `tab_view.wiki_tab.content` holds the chords or tablature with Ultimate Guitar's `[ch]` and `[tab]` markup. It also holds what no score file has, such as the chord diagrams (`applicature`), strumming patterns, the time-synced lyrics of Official tabs (`lyrics_lines`), tuning, capo and key (`meta`), other versions, ratings and the latest comments.
+
+A run that can't fetch the score still saves `page.json` and reports the folder as `partial`. A later run replaces a folder when it is complete, or when it holds every file the folder had. A blocked download never replaces a saved score; the run reports `kept` instead.
+
+## Which session each tab needs
+
+| Tab                         | Default (Node)                             | `--cookie` | `--chrome`                 |
+| --------------------------- | ------------------------------------------ | ---------- | -------------------------- |
+| Chords, tabs, bass, ukulele | works                                      | works      | works                      |
+| Guitar Pro score            | page only, Cloudflare challenges the score | page only  | works                      |
+| Official score              | redirected to the sign-in                  | page only  | works, with a subscription |
+
+That table is what a run on Dec 3, 2026 found. Cloudflare challenged every score download from Node, whether from a server or a home connection, and from headless Chromium too. A normal Chromium window at home with the same cookies passed.
+
+`--cookie FILE` reads one line, the Cookie header of a signed-in tab page request as Chrome's DevTools shows it. Without the flag, `~/.config/ug-export/cookie` is used when it exists. The cookie goes only to `tabs.ultimate-guitar.com`, and a redirect elsewhere stops the request.
+
+`ug-export chrome` starts Chrome, or Chromium on Linux, with its own profile in `~/.local/share/ug-export/chrome` and DevTools on `127.0.0.1:9222`. Sign in to Ultimate Guitar there once and keep the window open. `--chrome` then opens each tab in a new tab of that window, reads the page Chrome received and fetches the score from inside the page, so the request carries the window's cookies and Cloudflare clearance. `--chrome=http://127.0.0.1:9333` attaches to another DevTools endpoint, such as an SSH tunnel to a Chrome on another machine.
+
+## XTZ decoding
+
+Official scores come as XTZ archives: a 20-byte header and an encrypted Guitar Pro 7 file of the same length. `ug-export` runs Ultimate Guitar's own decoder from player build `4.2.2-notation.stable.37446584713`, a webpack chunk and a WebAssembly module. The first decode downloads both into `~/.cache/ug-export` and checks them against pinned SHA-256 hashes. The chunk runs in a Node `vm` context, and `ug-export` reads the decoded archive from the decoder's memory.
+
+When Ultimate Guitar removes those files from its servers, decoding fails with "decoder is unavailable" on machines without the cache, and `src/Xtz.ts` needs the new build's URLs, hashes and module id.
+
+## Development
 
 ```sh
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --user-data-dir="$HOME/.ug-export-chrome" \
-  --remote-debugging-port=9222
+nix develop
+pnpm install
+pnpm check   # vp check: format, lint, type check
+pnpm test    # vp test run
+node src/main.ts --help
 ```
 
-```sh
-node ug-export.mjs --cdp http://127.0.0.1:9222 --output ./exports 'TAB_URL_1' 'TAB_URL_2'
-```
+| Module                                      | Role                                                     |
+| ------------------------------------------- | -------------------------------------------------------- |
+| `src/main.ts`                               | The CLI                                                  |
+| `src/Tab.ts`                                | Tab URLs                                                 |
+| `src/Page.ts`                               | Reads the `.js-store` state of a tab page                |
+| `src/UltimateGuitar.ts`                     | The `Site` service a transport provides, and its errors  |
+| `src/Http.ts`, `src/Chrome.ts`              | The two transports. `Chrome.ts` also starts the browser. |
+| `src/Score.ts`                              | Recognizes score formats                                 |
+| `src/Xtz.ts`, `src/internal/archiveScan.ts` | The XTZ decoder                                          |
+| `src/Export.ts`                             | Writes a tab folder and its manifest                     |
 
-## Output
+## Terms
 
-- The original Guitar Pro, Power Tab, or MuseScore file when a download or the browser's ordinary playback request returns a complete, recognized score. The exporter saves those bytes directly, so the file keeps its tracks and notation details.
-- `score.json` and `score.mid` for Guitar Pro GP3–GP8 files. The JSON has a small `summary` for track names, tuning, tempo and measure count. The `score` field contains alphaTab's full model, including staves, measures, voices, beats, notes and articulations. MIDI is a multitrack playback rendition. Keep the original score for source-specific details. [alphaTab score model and JSON](https://www2.alphatab.net/docs/features/export/score-to-json)
-- `score.xtz` when the authenticated player receives an Ultimate Guitar playback file. The archive retains the original bytes.
-- `score.gp` and `score.gpif` when the player decodes an embedded Guitar Pro score from the XTZ. The `.gp` file is the original archive, including its settings and layout files. The `.gpif` is the original score XML with written notes, voices, ties, articulations, and repeats. The exporter also creates the usual `score.json` and `score.mid` from the recovered Guitar Pro source.
-- `score-notes.json` for XTZ files the player opens. It records each instrument's note positions in seconds, MIDI pitches, guitar strings and frets, percussion hits, and any section markers and timed chord symbols the player supplies.
-- `score-notation.json` for XTZ files the player's Guitar Pro reader opens. It preserves the reader's full response, including measures, written durations, rests, dots, tuplets, voices, exact tuning pitches, chord shapes, lyrics, and the strumming and chord tracks. The `sourceMetadata` and `player` fields preserve the metadata reader's response and the metadata the player returns after loading.
-- `score-playback.json` for XTZ files that initialize the player's synthesizer. It preserves all channel events, note-on and note-off ticks, velocities, program and bank assignments, the tempo map, and the metronome's bar and beat grid.
-- `score-style.mss` when the player returns its MuseScore engraving style. The exporter saves the XML bytes directly.
-- `tracks.json` and `track-*.png` when an Official score renders in Chrome. The index gives each instrument's name, any tuning, key and capo shown in the player, and whether capture reached the end. `startY` and `endY` record the overlapping ranges of each image in CSS pixels. The PNGs preserve the rendered notation at Chrome's device resolution.
-- `tab.txt` and `tab.json` for text tablature, chord sheets, and Official chord charts that load. JSON retains the source text blocks and chord positions as UTF-16 offsets into each block.
-- `tab.pdf` when the site's print view opens. Chrome renders that view to PDF.
-
-Use `manifest.json` as the entry point for a script or local agent. `metadata.scoreModels` lists the JSON files and their track summaries, including note counts, so callers can inspect a score before loading the full model. You can convert an existing Guitar Pro file without opening Chrome.
-
-```sh
-node ug-export.mjs --full --from-score --output ./exports './arrangement.gp5'
-```
-
-The CLI exits with code `1` if any tab is incomplete. It still writes the files it received, and reports an Official chord chart without a score as partial. Ultimate Guitar offers an Official score player and a website Print command. [Ultimate Guitar score download guide](https://help.ultimate-guitar.com/en/articles/6749046-website-how-to-download-guitar-pro-and-power-tabs) · [Ultimate Guitar print guide](https://help.ultimate-guitar.com/en/articles/6735529-website-how-to-download-and-print-tabs)
-
-## Read an Official score
-
-The URL export reads the captured XTZ file through the player. To read an existing archive, keep its `manifest.json` next to it and use `--from-score`. Chrome opens the manifest's Ultimate Guitar player page and passes the saved bytes directly to the player. Use `--player-url TAB_URL` if the archive has no manifest, and `--cdp` if the page needs your signed-in Chrome session.
-
-```sh
-node ug-export.mjs --cdp http://127.0.0.1:9222 --from-score \
-  --output ./exports ./exports/ultimate-guitar-1911339/score.xtz
-```
-
-The manifest's `metadata.officialNotes` lists the original source files and the player exports. Open `score.gp` in a Guitar Pro editor. For code, use `score.json` for the parsed score model and `score.gpif` for Guitar Pro fields in their original XML. The exporter compares the decoded archive bytes from both player readers before saving the source.
-
-In `score-notes.json`, read `tracks[].positions[]` for fret prompts and pitch checks. Each position gives `timeSeconds` and a `notes` array. Use `notes[].midi` for the MIDI pitch or percussion number. Pitched notes also carry the player's `fretboard.string`, numbered from 1 on the highest string, and `fretboard.fret`, where 0 is open. The player can supply guitar fingerings for parts such as piano and vocals. Each pitch and fingering appears once at a given cursor position even if the player displays it on multiple staves.
-
-Use `timeSeconds` to align parts. The player can condense empty measures, so the JSON records positions where it highlighted notes. A tie can show the same pitch at successive positions.
-
-```sh
-jq '.score.tracks[] | select(.name == "Lead Guitar 1 (Clean)") | .staves[0].bars[0]' \
-  ./exports/score-score/score.json
-```
-
-Use `score.tracks[].measures[].beats[].voices[]` in `score-notation.json` for written rhythm. Subtract `firstBeatTick` from `beat.start` to get a tick offset at `ticksPerQuarter`. A voice's `duration` uses a signed Guitar Pro byte, so 254 is a whole note, 255 a half note, 0 a quarter note, and 1 an eighth note. Read `dotted` and `tuplet` along with the base duration. `restvoice` marks a rest and `empty` marks a placeholder voice. When a measure omits meter or tempo, carry the previous setting forward. The original chord names, fret arrays, marker information, lyrics, and player metadata retain their native field names.
-
-Use `score-playback.json` for release timing and the order the song plays in. `partIds[i]` links `sequence.tracks[i]` to its instrument in the player metadata. Ticks use `sequence.division` ticks per quarter note. Each `tempomap` entry contains a tick and microseconds per quarter note. Each `metronome.timesig` entry contains a bar's starting tick, meter numerator, and ticks per denominator unit. In a channel event, the first value is the tick and the third is the event code. For event code 2 the fourth value is the MIDI pitch and the fifth is velocity, where 0 indicates a note-off. The full sequence retains the other event codes and values as emitted by the player. The playback grid follows repeats in playback order.
-
-A part's `complete` flag in the cursor export means the cursor reached the last position the player offered. The manifest reports a partial export if the player yields no complete embedded source or any requested capture fails. The archive and any successful captures are still saved.
-
-Both verified Official archives yielded their complete embedded scores. "Creep" has 9 written tracks and 90 measures. "Stern Über Bethlehem" has 16 written tracks and 42 measures. Both include the chord and strumming tracks. A control score verified byte-for-byte recovery and retained written ties, repeats, staccato, let-ring, slides, triplets, meter, and tempo changes.
-
-Ultimate Guitar's terms restrict sharing files obtained through the service with third parties. Use local processing or material you have permission to share when sending exports to an external AI service. [Ultimate Guitar terms, section 6.2](https://www.ultimate-guitar.com/about/tos.htm)
+Section 6.2 of Ultimate Guitar's [terms](https://www.ultimate-guitar.com/about/tos.htm) restricts sharing files obtained through the service with third parties. Keep exports private, and process them locally or with services you are allowed to share them with.

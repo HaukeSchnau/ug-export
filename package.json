@@ -1,13 +1,38 @@
 {
   "name": "ug-export",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "description": "Save Ultimate Guitar tabs and scores as the raw data Ultimate Guitar serves",
+  "bin": {
+    "ug-export": "./src/main.ts"
+  },
   "type": "module",
-  "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test" },
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "scripts": {
+    "prepare": "effect-tsgo patch --oxlint --tsrs --no-typescript",
+    "check": "vp check",
+    "test": "vp test run"
+  },
   "dependencies": {
-    "@coderline/alphatab": "1.9.0",
-    "parse5": "8.1.1",
-    "playwright-core": "1.64.1"
-  }
+    "@effect/platform-node": "^4.2.0",
+    "effect": "^4.2.0",
+    "parse5": "^8.1.1",
+    "playwright-core": "^1.65.2"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "^0.74.3",
+    "@effect/vitest": "^4.2.0",
+    "@schnau/oxlint": "catalog:",
+    "@schnau/tsconfig": "catalog:",
+    "@types/node": "^26.6.11",
+    "tsrs": "7.1.0-beta.tsrs4",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.9.0"
 }
