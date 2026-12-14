@@ -38,13 +38,13 @@ A run that can't fetch the score still saves `page.json` and reports the folder 
 
 ## Which session each tab needs
 
-| Tab                         | Default (Node)                             | `--cookie` | `--chrome`                 |
+| Tab                         | Default                                    | `--cookie` | `--chrome`                 |
 | --------------------------- | ------------------------------------------ | ---------- | -------------------------- |
 | Chords, tabs, bass, ukulele | works                                      | works      | works                      |
 | Guitar Pro score            | page only, Cloudflare challenges the score | page only  | works                      |
 | Official score              | redirected to the sign-in                  | page only  | works, with a subscription |
 
-That table is what a run on Dec 3, 2026 found. Cloudflare challenged every score download from Node, whether from a server or a home connection, and from headless Chromium too. A normal Chromium window at home with the same cookies passed.
+That table is what a run on Dec 3, 2026 found, when `ug-export` still ran on Node. Cloudflare challenged every score download from Node, whether from a server or a home connection, and from headless Chromium too. A normal Chromium window at home with the same cookies passed.
 
 `--cookie FILE` reads one line, the Cookie header of a signed-in tab page request as Chrome's DevTools shows it. Without the flag, `~/.config/ug-export/cookie` is used when it exists. The cookie goes only to `tabs.ultimate-guitar.com`, and a redirect elsewhere stops the request.
 
@@ -52,7 +52,7 @@ That table is what a run on Dec 3, 2026 found. Cloudflare challenged every score
 
 ## XTZ decoding
 
-Official scores come as XTZ archives: a 20-byte header and an encrypted Guitar Pro 7 file of the same length. `ug-export` runs Ultimate Guitar's own decoder from player build `4.2.2-notation.stable.37446584713`, a webpack chunk and a WebAssembly module. The first decode downloads both into `~/.cache/ug-export` and checks them against pinned SHA-256 hashes. The chunk runs in a Node `vm` context, and `ug-export` reads the decoded archive from the decoder's memory.
+Official scores come as XTZ archives: a 20-byte header and an encrypted Guitar Pro 7 file of the same length. `ug-export` runs Ultimate Guitar's own decoder from player build `4.2.2-notation.stable.37446584713`, a webpack chunk and a WebAssembly module. The first decode downloads both into `~/.cache/ug-export` and checks them against pinned SHA-256 hashes. The chunk runs in a `node:vm` context, and `ug-export` reads the decoded archive from the decoder's memory.
 
 When Ultimate Guitar removes those files from its servers, decoding fails with "decoder is unavailable" on machines without the cache, and `src/Xtz.ts` needs the new build's URLs, hashes and module id.
 
@@ -60,11 +60,13 @@ When Ultimate Guitar removes those files from its servers, decoding fails with "
 
 ```sh
 nix develop
-pnpm install
-pnpm check   # vp check: format, lint, type check
-pnpm test    # vp test run
-node src/main.ts --help
+bun install
+bun run check   # vp check: format, lint, type check
+bun run test    # vp test run
+bun src/main.ts --help
 ```
+
+Bun installs the dependencies and runs the CLI. `vp` and the tests run on the real Node that the dev shell also carries. Vite+ bundles Vite and Vitest, so the `vite` and `vitest` versions in `package.json` follow its release, and `@effect/vitest` and `vp` resolve the same copies.
 
 | Module                                      | Role                                                     |
 | ------------------------------------------- | -------------------------------------------------------- |

@@ -1,6 +1,6 @@
-#!/usr/bin/env node
-import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import * as NodeServices from "@effect/platform-node/NodeServices";
+#!/usr/bin/env bun
+import * as BunRuntime from "@effect/platform-bun/BunRuntime";
+import * as BunServices from "@effect/platform-bun/BunServices";
 import * as Argument from "effect/cli/Argument";
 import * as CliError from "effect/cli/CliError";
 import * as Command from "effect/cli/Command";
@@ -186,6 +186,6 @@ Command.run(cli, { version }).pipe(
       Effect.andThen(Effect.sync(() => (process.exitCode = 1))),
     ),
   ),
-  Effect.provide(NodeServices.layer),
-  NodeRuntime.runMain,
+  Effect.provide(BunServices.layer),
+  BunRuntime.runMain,
 );

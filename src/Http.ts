@@ -38,7 +38,7 @@ export const readCookie = Effect.fn("Http.readCookie")(function* (file: string) 
 
 const maxRedirects = 5;
 
-/** Reaches Ultimate Guitar with Node's fetch. Cloudflare challenges its score downloads from most networks. */
+/** Reaches Ultimate Guitar with Bun's fetch. Cloudflare challenges its score downloads from most networks. */
 export const layer = (options: Options) =>
   Layer.effect(UltimateGuitar.Site)(
     Effect.gen(function* () {
@@ -140,7 +140,7 @@ export const layer = (options: Options) =>
     }),
   );
 
-/** `layer` on Node's fetch, with redirects left to `layer`. */
+/** `layer` on Bun's fetch, with redirects left to `layer`. */
 export const live = (options: Options) =>
   layer(options).pipe(
     Layer.provide(FetchHttpClient.layer),

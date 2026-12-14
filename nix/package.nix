@@ -1,19 +1,21 @@
 {
   lib,
   stdenvNoCC,
-  toolchain,
-  fetchPnpmDeps,
-  pnpmConfigHook,
+  callPackage,
   makeWrapper,
+  toolchain,
+  sdk,
 }:
 let
+  fetchBunDeps = callPackage "${sdk}/lib/fetch-bun-deps.nix" { };
+  bunConfigHook = callPackage "${sdk}/lib/bun-config-hook.nix" { };
   root = ../.;
   src = lib.fileset.toSource {
     inherit root;
     fileset = lib.fileset.difference (lib.fileset.unions [
       ../package.json
-      ../pnpm-lock.yaml
-      ../pnpm-workspace.yaml
+      ../bun.lock
+      ../tsconfig.json
       ../src
     ]) (lib.fileset.fileFilter (f: lib.hasSuffix ".test.ts" f.name) root);
   };
@@ -23,30 +25,29 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   version = "0.2.0";
   inherit src;
 
-  pnpmDeps = fetchPnpmDeps {
+  bunDeps = fetchBunDeps {
     inherit (finalAttrs) pname version src;
-    inherit (toolchain) pnpm;
-    fetcherVersion = 5;
-    hash = "sha256-FuHYTsFh8UtvxQbGYr9kbrbbOl1iweh3acwuu/6YKpU=";
+    # Every platform's optional dependencies, so every system shares this hash.
+    os = "*";
+    cpu = "*";
+    hash = "sha256-e2smEXQLm5oLUEiIwGmDjox26gLuGKmTCWLLyMJkFYU=";
   };
+  bunInstallFlags = [ "--production" ];
 
   nativeBuildInputs = [
-    toolchain.nodejs
-    toolchain.pnpm
-    pnpmConfigHook
+    bunConfigHook
     makeWrapper
   ];
 
   dontBuild = true;
 
-  # Node runs the TypeScript sources directly, so the package is the sources and their runtime
-  # dependencies.
+  # Bun runs the TypeScript sources directly, so the package is the sources and their runtime
+  # dependencies. Bun reads the `#/` import mapping from tsconfig.json's `paths`.
   installPhase = ''
     runHook preInstall
-    pnpm install --offline --prod --frozen-lockfile --ignore-scripts --config.modules-cache-max-age=0
     mkdir -p $out/lib/ug-export $out/bin
-    cp -a package.json node_modules src $out/lib/ug-export/
-    makeWrapper ${lib.getExe toolchain.nodejs} $out/bin/ug-export \
+    cp -a package.json tsconfig.json node_modules src $out/lib/ug-export/
+    makeWrapper ${lib.getExe toolchain.bun} $out/bin/ug-export \
       --add-flags $out/lib/ug-export/src/main.ts
     runHook postInstall
   '';
