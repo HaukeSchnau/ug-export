@@ -47,8 +47,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook preInstall
     mkdir -p $out/lib/ug-export $out/bin
     cp -a package.json tsconfig.json node_modules src $out/lib/ug-export/
+    # Bun would otherwise read the bunfig.toml and .env of the directory the CLI runs in.
     makeWrapper ${lib.getExe toolchain.bun} $out/bin/ug-export \
-      --add-flags $out/lib/ug-export/src/main.ts
+      --add-flags "--config=/dev/null --no-env-file $out/lib/ug-export/src/main.ts"
     runHook postInstall
   '';
 

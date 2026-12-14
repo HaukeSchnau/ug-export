@@ -1,7 +1,7 @@
 {
   "extends": "@schnau/tsconfig/effect",
   "compilerOptions": {
-    // Mirrors package.json "imports" for Bun, which rejects "#/" imports (1.4.5).
+    // Mirrors package.json "imports" for Bun, which rejects "#/" imports (Bun 1.4).
     "paths": { "#/*": ["./src/*"] },
     "types": ["bun"]
   },
