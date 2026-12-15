@@ -1,7 +1,9 @@
 {
   "extends": "@schnau/tsconfig/effect",
   "compilerOptions": {
-    "types": ["node"]
+    // Mirrors package.json "imports" for Bun, which rejects "#/" imports (Bun 1.4).
+    "paths": { "#/*": ["./src/*"] },
+    "types": ["bun"]
   },
   "include": ["src/**/*.ts", "*.config.ts"]
 }

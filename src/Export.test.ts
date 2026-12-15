@@ -1,4 +1,4 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as BunServices from "@effect/platform-bun/BunServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -81,7 +81,7 @@ describe("Export.tab", () => {
         tab: { id: "4169", artist: "Radiohead", title: "Creep", type: "Chords" },
         issues: [],
       });
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
 
   it.effect("saves an XTZ score as downloaded and the Guitar Pro file inside it", () =>
@@ -113,7 +113,7 @@ describe("Export.tab", () => {
         ["score.xtz", null],
         ["score.gp", "score.xtz"],
       ]);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
 
   it.effect("never lets a blocked download replace a saved score", () =>
@@ -139,6 +139,6 @@ describe("Export.tab", () => {
         manifest: { status: "complete" },
       });
       expect((yield* fs.readDirectory(output)).length).toBe(1);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
 });
