@@ -66,7 +66,7 @@ bun run test    # vp test run
 bun src/main.ts --help
 ```
 
-Bun installs the dependencies and runs the CLI. `vp` and the tests run on the real Node that the dev shell also carries. Vite+ bundles Vite and Vitest, so the `vite` and `vitest` versions in `package.json` follow its release, and `@effect/vitest` and `vp` resolve the same copies.
+Bun installs the dependencies and runs the CLI. It also runs `vp` and the tests, because the dev shell's `node` is Bun. Vite+ bundles Vite and Vitest, so the `vite` and `vitest` versions in `package.json` follow its release, and `@effect/vitest` and `vp` resolve the same copies.
 
 | Module                                      | Role                                                     |
 | ------------------------------------------- | -------------------------------------------------------- |

@@ -1,15 +1,4 @@
 [install]
 # A release installs once it is a day old. The excluded packages install the day they come out.
 minimumReleaseAge = 86400
-minimumReleaseAgeExcludes = [
-  "@schnau/tsconfig",
-  "@schnau/oxlint",
-  "@effect/tsgo-darwin-arm64@0.74.3",
-  "@effect/tsgo-darwin-x64@0.74.3",
-  "@effect/tsgo-linux-arm64@0.74.3",
-  "@effect/tsgo-linux-arm@0.74.3",
-  "@effect/tsgo-linux-x64@0.74.3",
-  "@effect/tsgo-win32-arm64@0.74.3",
-  "@effect/tsgo-win32-x64@0.74.3",
-  "@effect/tsgo@0.74.3",
-]
+minimumReleaseAgeExcludes = ["@schnau/tsconfig", "@schnau/oxlint"]
