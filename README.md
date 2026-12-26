@@ -3,7 +3,7 @@
 `ug-export` saves Ultimate Guitar tabs as the data Ultimate Guitar serves. For each tab it keeps the page's own record of the tab, the score file as downloaded, and for an XTZ score the Guitar Pro file inside it. It saves nothing you could compute from those files, such as MIDI, a JSON score model or rendered notation.
 
 ```sh
-nix run git+https://git.schnau.dev/schnau/ug-export.git -- \
+nix run git+https://knot.schnau.dev/schnau.dev/ug-export -- \
   https://tabs.ultimate-guitar.com/tab/radiohead/creep-chords-4169
 ```
 
