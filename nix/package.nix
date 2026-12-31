@@ -30,7 +30,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # Every platform's optional dependencies, so every system shares this hash.
     os = "*";
     cpu = "*";
-    hash = "sha256-vc8joXkAvHTC6lLIEXcUGxqoB0uMOA28jRk8MmFKqCY=";
+    hash = "sha256-TMA+qpD4db0qkrCYDDR9bMXMCFdWqA0aYUHr/N3HRN0=";
   };
   bunInstallFlags = [ "--production" ];
 
